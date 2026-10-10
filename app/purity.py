@@ -204,11 +204,18 @@ class PurityReport:
 # ---------------------------------------------------------------------- 评分与分类
 
 def _ipinfo_data(raw: dict[str, Any] | None) -> dict[str, Any]:
-    """取 provider raw 中嵌套的 ipinfo 增强数据（无增强/类型不符 → 空 dict）。"""
+    """取 provider raw 中嵌套的 ipinfo 增强数据（无增强/类型不符 → 空 dict）。
+
+    widget 实际返回体为 {"input": ..., "data": {asn/privacy/is_hosting/...}}，
+    信号全在 data 包裹层下（2026-10-10 实测）；防御性兼容无包裹的形态。
+    """
     if not isinstance(raw, dict):
         return {}
     info = raw.get("ipinfo")
-    return info if isinstance(info, dict) else {}
+    if not isinstance(info, dict):
+        return {}
+    data = info.get("data")
+    return data if isinstance(data, dict) else info
 
 
 def _ipinfo_asn_type(info: dict[str, Any]) -> str:

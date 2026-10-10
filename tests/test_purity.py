@@ -479,13 +479,17 @@ class TestIpApiProvider:
 # ---------------------------------------------------------------------- IpInfoWidgetClient（增强源）
 
 _WIDGET_JSON = {
-    "ip": "203.0.113.1",
-    "country": "US",
-    "asn": {"asn": "AS7018", "name": "AT&T Services, Inc.", "domain": "att.com", "type": "isp"},
-    "company": {"name": "AT&T Services, Inc.", "domain": "att.com", "type": "isp"},
-    "privacy": {"vpn": False, "proxy": False, "tor": False, "relay": False, "hosting": False},
-    "is_hosting": False,
-    "is_mobile": False,
+    # 2026-10-10 实测形态：信号全在 data 包裹层下
+    "input": "203.0.113.1",
+    "data": {
+        "ip": "203.0.113.1",
+        "country": "US",
+        "asn": {"asn": "AS7018", "name": "AT&T Services, Inc.", "domain": "att.com", "type": "isp"},
+        "company": {"name": "AT&T Services, Inc.", "domain": "att.com", "type": "isp"},
+        "privacy": {"vpn": False, "proxy": False, "tor": False, "relay": False, "hosting": False},
+        "is_hosting": False,
+        "is_mobile": False,
+    },
 }
 
 
@@ -620,6 +624,13 @@ class TestClassificationAndRank:
         raw = _raw(org="North State Company", **{"as": "AS64512 Example Networks"},
                    asname="Example Networks", isp="North State Company",
                    ipinfo={"asn": {"type": "isp", "name": "AT&T Services"}})
+        result = build_purity_result(_node("普通节点"), raw)
+        assert result.ip_type == "residential"
+        assert result.claude_rank == 3
+
+    def test_real_widget_payload_classification(self):
+        """真实 widget 返回体（data 包裹层）驱动权威分类：isp → 住宅 3 分。"""
+        raw = dict(_raw(), ipinfo=_WIDGET_JSON)
         result = build_purity_result(_node("普通节点"), raw)
         assert result.ip_type == "residential"
         assert result.claude_rank == 3
