@@ -31,7 +31,11 @@ from app.utils import now_iso
 
 logger = logging.getLogger("subhub.purity")
 
-_IPAPI_URL = "http://ip-api.com/json/?fields=status,country,as,asname,org,isp,proxy,hosting,mobile"
+_IPAPI_URL = (
+    "http://ip-api.com/json/?fields=status,query,country,as,asname,org,isp,proxy,hosting,mobile"
+)
+"""fields 里必须显式带 query：实测带 fields= 时 ip-api 不再默认回显出口 IP（2026-10-10），
+漏掉会导致所有检测结果 exit_ip=null（历史 bug：增量判定与 ipinfo 增强均依赖该字段）。"""
 
 _IPINFO_WIDGET_URL = "https://ipinfo.io/widget/demo/{ip}"
 """ipinfo.io 免费小部件接口（按 IP 查询，免 key；数据源选型借鉴 xykt IPQuality）。

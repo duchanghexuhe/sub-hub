@@ -410,7 +410,7 @@ class TestIpApiProvider:
         def handler(request: httpx.Request) -> httpx.Response:
             times.append(time.monotonic())
             assert request.url.host == "ip-api.com"
-            assert "fields=status,country,as,asname,org,isp,proxy,hosting,mobile" in str(request.url)
+            assert "fields=status,query,country,as,asname,org,isp,proxy,hosting,mobile" in str(request.url)
             return httpx.Response(200, json=_raw())
 
         provider = IpApiProvider(transport=httpx.MockTransport(handler))
@@ -473,7 +473,7 @@ class TestIpApiProvider:
         assert data["query"] == "203.0.113.7"
         assert fake_proxy_server.seen_paths, "代理服务器未收到任何请求"
         sent = fake_proxy_server.seen_paths[0]
-        assert sent.startswith("http://ip-api.com/json/?fields=status,country,as,asname,org,isp,proxy,hosting,mobile")
+        assert sent.startswith("http://ip-api.com/json/?fields=status,query,country,as,asname,org,isp,proxy,hosting,mobile")
 
 
 # ---------------------------------------------------------------------- IpInfoWidgetClient（增强源）
