@@ -46,10 +46,11 @@ data.privacy.{vpn,proxy,tor,hosting} 与顶层 is_hosting/is_mobile 权威布尔
 （Claude 风控侧同样可见的信号）。2026-10-09 实测 schema（8.8.8.8 → hosting）。
 """
 
-_IPINFO_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-)
+_IPINFO_UA = "curl/8.4.0"
+"""实测（2026-10-10，经节点出口）：浏览器 UA + httpx 默认 Accept:*/* 必被 ipinfo
+WAF 判 406（「装浏览器但请求头不像浏览器」的机器人特征）；curl 默认 UA、
+python-httpx 默认 UA、浏览器 UA+完整浏览器 Accept 均为 200。跟随 xykt 用
+curl UA 最稳——其海量用户以该形态日调多年。"""
 
 # 大厂云 ASN/组织关键词（docs/03 §4 集合 + 常见延伸，命中则降为 1 分）
 _BIG_CLOUD_KEYWORDS: tuple[str, ...] = (

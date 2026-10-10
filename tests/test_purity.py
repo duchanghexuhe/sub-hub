@@ -502,7 +502,7 @@ class TestIpInfoWidgetClient:
         data = client.lookup(ip="203.0.113.1")
         assert data == _WIDGET_JSON
         assert seen["path"] == "/widget/demo/203.0.113.1"
-        assert "Mozilla/5.0" in seen["ua"]
+        assert seen["ua"].startswith("curl/")   # 浏览器 UA+Accept:*/* 会被 ipinfo WAF 判 406
 
     @pytest.mark.parametrize(("status_code", "body"),
                              [(503, b"service unavailable"), (200, b"<html>not json</html>")])
