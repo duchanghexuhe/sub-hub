@@ -190,6 +190,10 @@ rules:
       # 厂商中国 CDN（仅收实测可达者）
       - support-cn.samsung.com
       - ztedevices.com
+      # 自有 NAS 反代（2026-10-16 实测：DDNS 指向家宽移动 IPv4/IPv6，反代在 8443
+      # 有 Let's Encrypt 证书，直连同网段 0.02s 200；域名级钉直连——IP 随 DDNS
+      # 漂移（TTL 60）不能钉 CIDR，且 NAS 访问不走机场不烧流量）
+      - shihaonas.v6.army
     note: 校准（2026-10-09 实测）：scripts/audit_dead_rules.py 全链模拟发现 157 条 ChinaMax
       条目被前位 Global/Google 抢先走代理（cn.download.nvidia.com 即此类死条目）。本集只收
       NAS 直连实测可达者；不可达不收（留在代理侧可用）：international.download.nvidia.com /
