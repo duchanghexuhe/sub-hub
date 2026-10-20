@@ -115,6 +115,31 @@ REGION_FILTERS: dict[str, str] = {
 }
 
 DEFAULT_MANIFEST_PATH = Path(__file__).resolve().parent.parent / "rules_manifest.yaml"
+# SR YAML（Clash 兼容导入）产物的 DNS 段。
+#
+# SR 的 Clash 兼容引擎在没有 dns 段时的缺省行为是「只查 A 记录、丢弃 AAAA」：
+# 纯 IPv6 目标域名（家宽无 v4 公网、反代只监听 :::8443 的 NAS 等）在 SR 开着时
+# 解析出 v4（过期的 A 记录 / 运营商 NAT 地址）撞死路，关掉 SR 则走 iOS 原生
+# happy-eyeballs 解析 AAAA 反而通（2026-10-19 实测：手动加 ipv6/prefer-ipv6 即恢复）。
+# SR 设置界面没有 IPv6 开关（2.2.92 实测全树无此项），只能在产物层面下发。
+#
+# - ipv6: true            允许解析并返回 AAAA
+# - prefer-ipv6: true     多地址时优先 v6；双栈目标退回 v4 照常可用
+# - enhanced-mode: redir-host  显式关掉 fake-ip：iOS 上纯 v6 域名拿到 fake-ip
+#   v4 后仍会走 v4 出口（各家 Clash 兼容实现的缺省值不一，不赌缺省）
+SR_YAML_DNS: dict[str, Any] = {
+    "enable": True,
+    "ipv6": True,
+    "prefer-ipv6": True,
+    "enhanced-mode": "redir-host",
+    "nameserver": [
+        "https://doh.pub/dns-query",
+        "https://dns.alidns.com/dns-query",
+    ],
+}
+"""国内优先的 DoH：家宽访问 doh.pub/alidns 延迟低且本身走直连规则；
+SR 兼容层不消费 fake-ip-filter，纯域名解析不会把内网域名卷进代理。"""
+
 _TEMPLATES_DIR = Path(__file__).resolve().parent / "templates"
 
 _env = Environment(
@@ -713,6 +738,7 @@ def render_sr_yaml(nodes: list[Node], *, config: AppConfig, rules: list[RuleEntr
         proxy_blocks=[_yaml_block(p, dash=True) for p in
                       (n.to_clash_proxy() for n in sr_nodes)],
         group_blocks=[_yaml_block(g, dash=True) for g in groups],
+        dns_block=_yaml_block(SR_YAML_DNS, dash=False, indent=2),
         rule_lines=[_yaml_scalar(line) for line in _sr_yaml_rule_lines(rules, config)],
     )
 

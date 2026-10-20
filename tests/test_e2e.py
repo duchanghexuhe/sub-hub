@@ -314,6 +314,15 @@ class TestFullChainPublish:
                 expected = "interval=90" if line.startswith(G_CLAUDE_BACKUP) else "interval=120"
                 assert expected in line, line
 
+    def test_sr_yaml_enables_ipv6(self, e2e_config: AppConfig,
+                                  published: pipeline.PipelineResult):
+        """SR yaml 产物必须开启 IPv6 解析：只有 AAAA 的目标（NAS 反代域名）否则不通。"""
+        vdir = utils.version_dir(e2e_config.out_dir, published.version)
+        doc = _clash_doc((vdir / "shadowrocket.yaml").read_text(encoding="utf-8"))
+        assert doc["dns"]["ipv6"] is True
+        assert doc["dns"]["prefer-ipv6"] is True
+        assert doc["dns"]["enhanced-mode"] == "redir-host"
+
     def test_fake_nodes_absent_from_all_artifacts(self, e2e_config: AppConfig,
                                                   published: pipeline.PipelineResult):
         vdir = utils.version_dir(e2e_config.out_dir, published.version)

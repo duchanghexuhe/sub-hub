@@ -65,6 +65,7 @@ from app.validator import (
     publish,
     validate_clash_yaml,
     validate_sr_conf,
+    validate_sr_yaml,
 )
 
 # ---------------------------------------------------------------- 节点构造辅助
@@ -722,8 +723,12 @@ def test_sr_yaml_preserves_reality_and_inlines_rules(rendered: RenderResult, con
     assert vless["flow"] == "xtls-rprx-vision"
     # 禁外链与 mihomo 运行项：单文件自包含，SR 导入即用
     assert "rule-providers" not in doc
-    for key in ("mixed-port", "external-controller", "dns", "sniffer"):
+    for key in ("mixed-port", "external-controller", "sniffer", "profile", "tun"):
         assert key not in doc
+    # dns 段只承担「开 IPv6 解析」：纯 IPv6 目标（如只有 AAAA 的反代域名）缺它必解析不到
+    assert doc["dns"]["ipv6"] is True
+    assert doc["dns"]["prefer-ipv6"] is True
+    assert doc["dns"]["enhanced-mode"] == "redir-host"
     assert not [r for r in doc["rules"] if str(r).startswith("RULE-SET,")]
     assert str(doc["rules"][-1]).startswith("MATCH,")
     # 分组集合与 mihomo 主版本一致
@@ -783,6 +788,28 @@ def test_validate_sr_rejects_malformed():
     assert any("tolerance" in e for e in errors)
     unknown_member = missing_rule + "[Proxy Group]\ng1 = select, ghost\n[Rule]\nFINAL,DIRECT\n"
     assert any("ghost" in e for e in validate_sr_conf(unknown_member))
+
+
+def test_validate_sr_yaml_requires_ipv6_dns(rendered: RenderResult):
+    """dns 段承载「开 IPv6 解析」：缺失或关掉 ipv6/prefer-ipv6 必须拦发布。
+
+    缺这一项的表现是「开着 SR 直连不通、关掉 SR 却通」（纯 IPv6 目标被当成
+    只有 v4），事后极难定位，所以在发布口从严。
+    """
+    assert validate_sr_yaml(rendered.sr_yaml) == []
+    doc = yaml.safe_load(rendered.sr_yaml)
+    doc.pop("dns")
+    assert any("缺少 dns" in e for e in validate_sr_yaml(yaml.safe_dump(doc, allow_unicode=True)))
+    doc = yaml.safe_load(rendered.sr_yaml)
+    doc["dns"]["ipv6"] = False
+    assert any("ipv6" in e for e in validate_sr_yaml(yaml.safe_dump(doc, allow_unicode=True)))
+    doc = yaml.safe_load(rendered.sr_yaml)
+    doc["dns"].pop("prefer-ipv6")
+    assert any("prefer-ipv6" in e for e in validate_sr_yaml(yaml.safe_dump(doc, allow_unicode=True)))
+    doc = yaml.safe_load(rendered.sr_yaml)
+    doc["dns"]["enhanced-mode"] = "fake-ip"
+    assert any("fake-ip" in e or "redir-host" in e
+               for e in validate_sr_yaml(yaml.safe_dump(doc, allow_unicode=True)))
 
 
 def test_check_consistency_detects_tampering(rendered: RenderResult):

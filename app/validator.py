@@ -377,6 +377,31 @@ def validate_sr_conf(text: str) -> list[str]:
     return errors
 
 
+def _validate_sr_yaml_dns(block: Any) -> list[str]:
+    """SR YAML 的 dns 段只允许「开 IPv6 解析」这一个用途（见 templater.SR_YAML_DNS）。
+
+    SR 兼容引擎缺省只解析 A 记录：纯 IPv6 目标（只有 AAAA 的反代域名）会被拿
+    过期 v4 撞死路。产物必须显式声明 ipv6/prefer-ipv6，缺任何一项即拦发布——
+    这一项静默缺失的表现是「客户端直连不通、关掉 SR 却通」，极难在事后定位。
+    """
+    if block is None:
+        return ["SR YAML 缺少 dns 段（需 ipv6: true / prefer-ipv6: true，否则纯 IPv6 目标解析不到）"]
+    if not isinstance(block, dict):
+        return ["SR YAML 的 dns 段必须是映射"]
+    errors: list[str] = []
+    for key in ("ipv6", "prefer-ipv6"):
+        if block.get(key) is not True:
+            errors.append(f"SR YAML dns 段必须 {key}: true（当前：{block.get(key)!r}）")
+    if block.get("enhanced-mode") not in (None, "redir-host"):
+        errors.append(f"SR YAML dns.enhanced-mode 只允许 redir-host（当前：{block.get('enhanced-mode')!r}）")
+    nameservers = block.get("nameserver")
+    if nameservers is not None and (
+            not isinstance(nameservers, list) or not nameservers
+            or not all(isinstance(x, str) and x.strip() for x in nameservers)):
+        errors.append("SR YAML dns.nameserver 必须是非空字符串列表")
+    return errors
+
+
 def validate_sr_yaml(text: str) -> list[str]:
     """SR 专用 YAML（Clash 兼容格式）校验：proxies/groups/rules 三键齐全、
     规则全内联（不得含 rule-providers / RULE-SET 外链）、vless REALITY 参数保留。
@@ -404,11 +429,12 @@ def validate_sr_yaml(text: str) -> list[str]:
 
     if "rule-providers" in doc:
         errors.append("SR YAML 不得包含 rule-providers（规则须全内联，外链 SR 拉不到）")
-    for key in ("mixed-port", "external-controller", "dns", "sniffer", "profile"):
+    for key in ("mixed-port", "external-controller", "sniffer", "profile"):
         # 这些是 mihomo 运行项，SR 导入路径不需要也不消费；带上无害但容易
-        # 让人误以为 SR 会执行同等行为（如 fake-ip/嗅探），干脆禁止。
+        # 让人误以为 SR 会执行同等行为（如嗅探），干脆禁止。
         if key in doc:
             errors.append(f"SR YAML 不应包含 mihomo 运行项 {key}")
+    errors.extend(_validate_sr_yaml_dns(doc.get("dns")))
 
     reality_nodes = 0
     for p in proxies:

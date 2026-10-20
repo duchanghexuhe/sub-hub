@@ -5,7 +5,12 @@
 # 说明：SR 原生 conf 无法表达 VLESS REALITY（公钥/短 ID 参数被解析器丢弃），
 #       故本产物改走 SR 的 Clash 兼容导入路径；规则全部内联，无任何外链，
 #       家里/外网导入同一份即可用。
+#       dns 段只为开启 IPv6 解析（ipv6/prefer-ipv6）：SR 兼容引擎缺省只查 A，
+#       纯 IPv6 目标（如只有 AAAA 的反代域名）会拿过期 v4 撞死路。
 # ==============================================================
+dns:
+{{ dns_block }}
+
 proxies:
 {% for block in proxy_blocks %}{{ block }}
 {% endfor %}
