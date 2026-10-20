@@ -256,8 +256,8 @@ def build_groups(nodes: list[Node], *, config: AppConfig,
                  region_presence_nodes: list[Node] | None = None) -> list[dict]
     # docs/02 §2 组清单：无节点的地区组不生成；返回 mihomo proxy-groups 原生 dict 结构
     # 测速参数统一：url=http://cp.cloudflare.com/generate_204, interval=120, tolerance=40,
-    # max-failed-times=3, timeout=3000；🧷 Claude 备援 interval=90 且 lazy=false
-    # purity：Claude 专用/备援准入（claude_rank≥3）与「评分降序、住宅恒在机房前」排序
+    # max-failed-times=3, timeout=3000；🛑 Claude 专用为 select（无自动测活/故障转移组）
+    # purity：Claude 专用准入（claude_rank≥3）与「评分降序、住宅恒在机房前」排序
     # stability：health.stability_index 摘要 dict 列表——判死节点从 url-test 组剔除
     # （组清空回退原成员）、Claude 组同评分内存活优先/判死沉底；无数据时行为不变
     # gh_speed：ghspeed.sweep 最新一轮吞吐量样本——有数据时生成 🏆 GitHub 优选

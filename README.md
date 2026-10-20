@@ -8,8 +8,8 @@
 核心能力：
 
 - **AI 精细分流**：Claude / OpenAI / Gemini / Copilot / Grok / Perplexity / Cursor 各自独立分组；
-  🛑 Claude 专用组为 select 手动锁定 + 🧷 备援 fallback（90s），防 IP 跳变封号；
-  两组仅收三星纯净度节点（claude_rank = 3，住宅/家宽/mobile 级出口；机房/代理标记/未检测一律排除；无数据时全量池兜底）；
+  🛑 Claude 专用组为 select 手动锁定（无任何自动测活/故障转移组——探测误判同样会换 IP），防 IP 跳变封号；
+  只收三星纯净度节点（claude_rank = 3，住宅/家宽/mobile 级出口；机房/代理标记/未检测一律排除；无数据时全量池兜底）；
 - **GitHub 吞吐量优选**：🐱 GitHub 专属组 + 🏆 GitHub 优选组。Fastly 对机场出口做吞吐限速且按出口
   区分，延迟选路会精准把 GitHub 流量送进被限速出口（实测差 270 倍）——容器内置探测实例逐节点实测
   GitHub CDN 下载速度（每节点 5s，默认 6h 一轮，流量约 0.3~1GB），最快 top-N 存活节点自动组成
@@ -21,7 +21,7 @@
 - **直连修正集（direct-fix）**：NVIDIA / JetBrains / Adobe / Chrome 组件等厂商中国站
   「检测 + 下载」成对钉直连（只钉一半会断链），只收 NAS 直连实测可达者；配套
   `scripts/audit_dead_rules.py` 全链模拟排死条目（首轮清出 157 条被前位规则抢先而失效的条目）；
-- **快速切换**：url-test/fallback 统一 interval 120s（关键组 90s）、tolerance 40ms、
+- **快速切换**：url-test/fallback 统一 interval 120s、tolerance 40ms、
   max-failed-times 3、timeout 3000ms、探活 `http://cp.cloudflare.com/generate_204`；
 - **多机场合并**：节点合并、跨订阅重名自动追加「 [别名]」后缀、假节点（剩余流量/官网/套餐到期/
   推广下载类）过滤；
@@ -37,7 +37,7 @@
   管理台「节点」页逐节点融合 24h 时间块条（绿=通畅 黄=通但慢 红=失败）与纯净度徽章，
   Claude 适配推荐 Top3 与采样汇总在表格上方，无需在多张卡片间人工比对；
 - **采样自动驱动策略（免人工挑选）**：每次发布把 24h 稳定性摘要连同纯净度一起回灌渲染——
-  连续失败判死的节点自动移出 url-test 自动选路组（组清空回退原成员），Claude 专用/备援组
+  连续失败判死的节点自动移出 url-test 自动选路组（组清空回退原成员），Claude 专用组
   同评分内存活优先、判死沉底；GitHub 组按实测速度降序；无采样数据时行为不变；
 - **外网更新（mirror 推送，默认关闭）**：产物变化自动推送到公网静态镜像（推荐 CF Workers+KV，
   带 URL 读取 token；连接层失败自动直连兜底重试，推送超时 180s），外网订阅以镜像为主、

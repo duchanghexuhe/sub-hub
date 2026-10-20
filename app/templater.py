@@ -2,7 +2,7 @@
 
 docs/02 §2~§5 的实现：
 - 组清单与语义（🛑 Claude 专用防封号核心、地区组按需生成、AI/流媒体/大厂分组）；
-- 所有 url-test/fallback 组统一测速参数（interval 120 / 备援 90、tolerance 40、
+- 所有 url-test/fallback 组统一测速参数（interval 120、tolerance 40、
   max-failed-times 3、timeout 3000、探活 http://cp.cloudflare.com/generate_204）；
 - 主版本 rule-providers / RULE-SET 全部指向 NAS（读 AppConfig.base_url）；
 - 离线自包含版规则内联（mihomo type: inline + payload；SR 把 .list 展开进 [Rule]）。
@@ -40,7 +40,6 @@ logger = logging.getLogger("subhub.templater")
 
 PROBE_URL = "http://cp.cloudflare.com/generate_204"  # 探活 URL（cloudflare 204）
 HEALTH_INTERVAL = 120          # url-test/fallback 统一间隔（秒）
-CLAUDE_BACKUP_INTERVAL = 90    # 🧷 Claude 备援间隔（秒），lazy=false
 HEALTH_TOLERANCE = 40          # 防延迟抖动来回切换（ms）
 HEALTH_MAX_FAILED = 3          # 连续失败即标记不可用
 HEALTH_TIMEOUT = 3000          # 快速判死（ms）
@@ -49,9 +48,7 @@ RULE_PROVIDER_INTERVAL = 21600  # rule-providers 更新间隔（秒）；6h—�
 # 固定组名（地区组之外的全部组，顺序即 proxy-groups 中的出现顺序）
 G_MAIN = "🚀 节点选择"
 G_AUTO = "♻️ 常规自动"
-G_US = "⛳ 美国优质"
 G_CLAUDE = "🛑 Claude 专用"
-G_CLAUDE_BACKUP = "🧷 Claude 备援"
 G_OPENAI = "🎁 OpenAI"
 G_GEMINI = "🤖 Gemini"
 G_COPILOT = "🐙 Copilot"
@@ -70,12 +67,12 @@ G_GAME = "🎮 游戏平台"
 G_FINAL = "🐟 漏网之鱼"
 
 CLAUDE_MIN_RANK = 3
-"""Claude 专用/备援准入线：纯净度 claude_rank = 3（住宅/家宽/mobile 级出口）才可入组；
+"""Claude 专用组准入线：纯净度 claude_rank = 3（住宅/家宽/mobile 级出口）才可入组；
 干净中小机房 2、大厂云 1、代理标记 0 一票否决，未检测节点无资格——劣质节点不如不用。
 全库无合格节点（未扫描/探测不可用）时回退全量候选池：mihomo 拒载空组，组不可为空是硬约束。"""
 
 FIXED_GROUP_ORDER: tuple[str, ...] = (
-    G_MAIN, G_AUTO, G_US, G_CLAUDE, G_CLAUDE_BACKUP,
+    G_MAIN, G_AUTO, G_CLAUDE,
     G_OPENAI, G_GEMINI, G_COPILOT, G_AI, G_TG,
     G_NETFLIX, G_DISNEY, G_YOUTUBE, G_SPOTIFY,
     G_GOOGLE, G_MICROSOFT, G_APPLE, G_GITHUB, G_GAME, G_FINAL,
@@ -356,7 +353,7 @@ def _static_claude_tier(node: Node) -> int:
 def order_claude_candidates(nodes: list[Node],
                             purity: list[PurityResult] | None = None,
                             stability: list[dict] | None = None) -> list[Node]:
-    """Claude 专用/备援候选池排序（防封号核心，docs/02 §2）。
+    """Claude 专用候选池排序（防封号核心，docs/02 §2）。
 
     - 无检测数据：静态排序「美国家宽 → 其他美国 → 香港/新加坡家宽 → 其余」；
     - 有评分：按 claude_rank 降序，住宅恒在机房之前；未评分节点排在已评分之后，
@@ -383,12 +380,12 @@ def order_claude_candidates(nodes: list[Node],
 
 
 def _claude_pool(real: list[Node], purity: list[PurityResult] | None) -> list[Node]:
-    """Claude 专用/备援候选池：只收 claude_rank ≥ CLAUDE_MIN_RANK 的已检测节点。
+    """Claude 专用候选池：只收 claude_rank ≥ CLAUDE_MIN_RANK 的已检测节点。
 
     未检测（无结果/未评分）节点一律不得入组——劣质节点不如不用；全库无合格
     节点（未扫描/探测不可用）时回退全量真实节点池，mihomo 拒载空组是硬约束。
     准入只看纯净度、不看稳定性：若全库合格节点恰好都判死，剔除会让池落空
-    触发全量兜底（更糟）；判死节点由排序沉底 + mihomo 备援组自身测活兜住。
+    触发全量兜底（更糟）；判死节点由排序沉底兜住。
     """
     pmap = _purity_map(purity)
     admitted = [
@@ -411,14 +408,14 @@ def build_groups(nodes: list[Node], *, config: AppConfig,
     - 无节点的地区组不生成（🌍 其他 同理，仅当存在未识别地区节点时生成）；
     - region_presence_nodes：地区组「存在性」的判定节点集。SR 跳过 anytls 时传入
       全量节点，保证两格式组集合一致（某地区在 SR 可见集为空时成员回退 [♻️ 常规自动]）；
-    - 美国系组（⛳ 美国优质 / 🎁 / 🤖 / 🐙）恒生成，无美国可见节点时成员回退
+    - 美国系组（🎁 / 🤖 / 🐙）恒生成，无美国可见节点时成员回退
       [♻️ 常规自动]，避免空 url-test 组导致 mihomo 拒载；
     - 🐱 GitHub 恒生成；有 gh_speed 测速数据时追加 🏆 GitHub 优选（fallback，实测
       最快 top-N 存活节点）并按速度重排 🐱 成员（首位=优选组即默认出口），无数据时
       成员为 [♻️ 常规自动, 🚀 节点选择, 各地区组, 全量裸节点]；
     - ♻️ 常规自动只收低倍率：成员为倍率 ≤ max(config.auto_max_rate, 全库最低倍率)
       的节点（省流：常规流量不走高价档；全库无达标倍率时阈值自动放宽到最低档）；
-    - purity：纯净度结果（可为空）。有数据时 Claude 专用/备援只收 claude_rank ≥
+    - purity：纯净度结果（可为空）。有数据时 Claude 专用只收 claude_rank ≥
       CLAUDE_MIN_RANK 的节点，无合格数据时全量池兜底（组不可为空）；
     - stability：稳定性摘要（health.stability_index，可为空）。窗口内连续失败
       判死的节点从 url-test 自动选路组剔除（清空时回退原成员，组不空置），
@@ -460,25 +457,18 @@ def build_groups(nodes: list[Node], *, config: AppConfig,
         members = [n.name for n in _alive(by_region.get(code, []), smap)] or [G_AUTO]
         groups.append(_url_test_group(region_group_name(code), members,
                                       filter_regex=_region_filter(code)))
-    # 4. ⛳ 美国优质（含家宽+机房）
-    groups.append(_url_test_group(G_US, us_names, filter_regex=US_FILTER))
-    # 5. 🛑 Claude 专用（select 手动锁定）+ 6. 🧷 Claude 备援（fallback 90s lazy=false）
+    # 4. 🛑 Claude 专用（select 手动锁定；备援 fallback 已删除——它会在主节点
+    #    测活抖动时自行换节点，等于给 Claude 引入计划外的 IP 跳变，是封号风险源）
     groups.append({"name": G_CLAUDE, "type": "select", "proxies": list(claude_members)})
-    groups.append({
-        "name": G_CLAUDE_BACKUP, "type": "fallback",
-        "proxies": list(claude_members),
-        "url": PROBE_URL, "interval": CLAUDE_BACKUP_INTERVAL,
-        "tolerance": HEALTH_TOLERANCE, "max-failed-times": HEALTH_MAX_FAILED,
-        "timeout": HEALTH_TIMEOUT, "lazy": False,
-    })
-    # 7. 🎁 OpenAI / 🤖 Gemini / 🐙 Copilot（url-test 美国节点）
+    # 5. 🎁 OpenAI / 🤖 Gemini / 🐙 Copilot（url-test 美国节点）
     groups.append(_url_test_group(G_OPENAI, us_names, filter_regex=US_FILTER))
     groups.append(_url_test_group(G_GEMINI, us_names, filter_regex=US_FILTER))
     groups.append(_url_test_group(G_COPILOT, us_names, filter_regex=US_FILTER))
-    # 8. 🧠 通用 AI（兜底入口）
+    # 6. 🧠 通用 AI（兜底入口）：美国出口由 🎁 与 🇺🇸 地区组覆盖，
+    #    不再单设 ⛳ 美国优质（它与 🇺🇸 美国 成员完全相同的重复组，无规则指向）
     groups.append({
         "name": G_AI, "type": "select",
-        "proxies": [G_CLAUDE, G_US, G_OPENAI, *region_names],
+        "proxies": [G_CLAUDE, G_OPENAI, *region_names],
     })
     # 9. 📲 Telegram（全部节点，追求延迟）
     groups.append(_url_test_group(G_TG, alive_names))

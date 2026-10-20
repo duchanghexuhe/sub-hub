@@ -26,7 +26,6 @@ from app.templater import (
     G_APPLE,
     G_AUTO,
     G_CLAUDE,
-    G_CLAUDE_BACKUP,
     G_COPILOT,
     G_DISNEY,
     G_FINAL,
@@ -41,7 +40,6 @@ from app.templater import (
     G_OPENAI,
     G_SPOTIFY,
     G_TG,
-    G_US,
     G_YOUTUBE,
     OTHER_REGION_GROUP,
     PROBE_URL,
@@ -254,16 +252,15 @@ def test_build_groups_names_complete(nodes: list[Node], config: AppConfig):
     groups = build_groups(nodes, config=config)
     assert isinstance(groups, list) and all(isinstance(g, dict) for g in groups)
     names = [g["name"] for g in groups]
-    # 20 个固定组 + 8 个地区组 + 🌍 其他 = 29，顺序符合 docs/02 §2 组清单
+    # 18 个固定组 + 8 个地区组 + 🌍 其他 = 27，顺序符合 docs/02 §2 组清单
     region_names = [region_group_name(c) for c in ("HK", "TW", "JP", "SG", "US", "KR", "GB", "DE")]
     expected = [G_MAIN, G_AUTO, *region_names, OTHER_REGION_GROUP, *FIXED_GROUP_ORDER[2:]]
     assert names == expected
-    assert len(names) == 29
+    assert len(names) == 27
     types = {g["name"]: g["type"] for g in groups}
     assert types[G_MAIN] == "select"
     assert types[G_AUTO] == "url-test"
     assert types[G_CLAUDE] == "select"
-    assert types[G_CLAUDE_BACKUP] == "fallback"
     assert types[G_OPENAI] == types[G_GEMINI] == types[G_COPILOT] == "url-test"
     assert types[G_TG] == "url-test"
     assert types[G_NETFLIX] == types[G_DISNEY] == types[G_YOUTUBE] == types[G_SPOTIFY] == "select"
@@ -305,7 +302,7 @@ def test_region_group_falls_back_when_no_visible_member(config: AppConfig, sub_a
 
 def test_url_test_params_uniform(nodes: list[Node], config: AppConfig):
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
-    for name in (G_AUTO, region_group_name("US"), G_US, G_OPENAI, G_TG):
+    for name in (G_AUTO, region_group_name("US"), G_OPENAI, G_TG):
         group = groups[name]
         assert group["url"] == PROBE_URL == "http://cp.cloudflare.com/generate_204"
         assert group["interval"] == 120
@@ -314,16 +311,15 @@ def test_url_test_params_uniform(nodes: list[Node], config: AppConfig):
         assert group["timeout"] == 3000
 
 
-def test_claude_backup_fallback_params(nodes: list[Node], config: AppConfig):
+def test_claude_group_is_manual_select_only(nodes: list[Node], config: AppConfig):
+    """Claude 专用组必须是 select：任何自动测活/故障转移组都会让 Claude 出口 IP
+    在节点抖动时自行跳变，这是封号风险源，故备援 fallback 组已整体删除。"""
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
-    backup = groups[G_CLAUDE_BACKUP]
-    assert backup["type"] == "fallback"
-    assert backup["interval"] == 90
-    assert backup["lazy"] is False
-    assert backup["url"] == PROBE_URL
-    assert backup["tolerance"] == 40 and backup["max-failed-times"] == 3 and backup["timeout"] == 3000
-    # 备援与专用组共享同一候选池
-    assert backup["proxies"] == groups[G_CLAUDE]["proxies"]
+    assert groups[G_CLAUDE]["type"] == "select"
+    assert not [n for n in groups if "Claude" in n and n != G_CLAUDE]
+    for name, group in groups.items():
+        if group["type"] in ("url-test", "fallback"):
+            assert G_CLAUDE not in group["proxies"], name
 
 
 def test_claude_static_order(nodes: list[Node], config: AppConfig, sub_a_path: Path):
@@ -389,7 +385,6 @@ def test_claude_purity_lookup_by_disambiguated_name(nodes: list[Node], config: A
     # 渲染层同口径：Claude 专用组首位即该消歧节点
     groups = {g["name"]: g for g in build_groups(real, config=config, purity=purity)}
     assert groups[G_CLAUDE]["proxies"][0] == "🇺🇸 美国 洛杉矶 家庭宽带 01 [b]"
-    assert groups[G_CLAUDE_BACKUP]["proxies"][0] == "🇺🇸 美国 洛杉矶 家庭宽带 01 [b]"
 
 
 def test_claude_groups_admit_only_pure_nodes(nodes: list[Node], config: AppConfig):
@@ -406,17 +401,15 @@ def test_claude_groups_admit_only_pure_nodes(nodes: list[Node], config: AppConfi
                      ip_type="datacenter"),
     ]
     groups = {g["name"]: g for g in build_groups(nodes, config=config, purity=purity)}
-    # 仅 3 分住宅节点入组；2 分机房、0 分韩国、未检测的其余节点全部排除，专用/备援同池
+    # 仅 3 分住宅节点入组；2 分机房、0 分韩国、未检测的其余节点全部排除
     assert groups[G_CLAUDE]["proxies"] == ["🇺🇸 美国 洛杉矶 家庭宽带 01"]
-    assert groups[G_CLAUDE_BACKUP]["proxies"] == ["🇺🇸 美国 洛杉矶 家庭宽带 01"]
 
 
-def test_claude_groups_full_pool_without_purity(nodes: list[Node], config: AppConfig):
+def test_claude_group_full_pool_without_purity(nodes: list[Node], config: AppConfig):
     """无任何合格数据（未扫描/探测不可用）时全量池兜底：mihomo 拒载空组。"""
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
     real = sorted(n.name for n in nodes if not n.filtered)
     assert sorted(groups[G_CLAUDE]["proxies"]) == real
-    assert sorted(groups[G_CLAUDE_BACKUP]["proxies"]) == real
 
 
 # ---------------------------------------------------------------- 稳定性融合（health.stability_index）
@@ -466,7 +459,6 @@ def test_claude_order_alive_first_on_same_rank(nodes: list[Node], config: AppCon
     members = groups[G_CLAUDE]["proxies"]
     assert members[0] == "🇺🇸 美国 洛杉矶 家庭宽带 01"        # 存活者即 select 默认选中
     assert members[-1] == "🇺🇸 美国 洛杉矶 家庭宽带 01 [b]"   # 判死者沉底
-    assert groups[G_CLAUDE_BACKUP]["proxies"] == members     # 备援 fallback 同池同序
 
 
 def test_claude_order_by_success_rate_on_same_rank(nodes: list[Node], config: AppConfig):
@@ -529,15 +521,17 @@ def test_us_groups_fallback_without_us_nodes(config: AppConfig, sub_a_path: Path
     nodes = [n for n in _load_fixture_nodes(sub_a_path, "a")
              if not n.filtered and n.region != "US"]
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
-    for name in (G_US, G_OPENAI, G_GEMINI, G_COPILOT):
+    for name in (G_OPENAI, G_GEMINI, G_COPILOT):
         assert groups[name]["proxies"] == [G_AUTO]  # 无美国节点时回退常规自动，组不空置
+    # ⛳ 美国优质 与 🇺🇸 美国 成员完全相同且无规则指向，已删除（2026-10-20）
+    assert "⛳ 美国优质" not in groups
 
 
 def test_ai_streaming_vendor_final_members(nodes: list[Node], config: AppConfig):
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
     region_names = [region_group_name(c) for c in ("HK", "TW", "JP", "SG", "US", "KR", "GB", "DE")]
     region_names.append(OTHER_REGION_GROUP)
-    assert groups[G_AI]["proxies"] == [G_CLAUDE, G_US, G_OPENAI, *region_names]
+    assert groups[G_AI]["proxies"] == [G_CLAUDE, G_OPENAI, *region_names]
     for name in (G_NETFLIX, G_DISNEY, G_YOUTUBE, G_SPOTIFY):
         assert groups[name]["proxies"] == region_names
     assert groups[G_GOOGLE]["proxies"][0] == G_AUTO          # 默认 ♻️ 常规自动
@@ -567,7 +561,7 @@ def test_filtered_nodes_never_rendered(nodes: list[Node], config: AppConfig, rul
 
 def test_render_four_artifacts_valid_and_consistent(rendered: RenderResult):
     assert rendered.stats.node_count == 15
-    assert rendered.stats.group_count == 29
+    assert rendered.stats.group_count == 27
     assert rendered.stats.sr_skipped_anytls == 2
     assert validate_clash_yaml(rendered.clash_yaml) == []
     assert validate_clash_yaml(rendered.clash_offline_yaml) == []
@@ -594,7 +588,7 @@ def test_group_sets_equal_between_formats(rendered: RenderResult):
     for line in _sr_section(rendered.sr_conf, "Proxy Group"):
         sr_names.append(line.split("=", 1)[0].strip())
     assert clash_names == sr_names
-    assert len(clash_names) == 29
+    assert len(clash_names) == 27
 
 
 def test_rule_chain_order_matches_manifest(rendered: RenderResult, rules, config: AppConfig):

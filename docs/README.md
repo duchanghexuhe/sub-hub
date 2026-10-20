@@ -45,10 +45,10 @@ Clash Verge 与 SR 把「订阅地址」指向本容器，机场更新后容器�
 | 1 | 自研 Python/FastAPI 轻量容器，不用 subconverter / Sub-Store | 机场订阅已是 Clash YAML，转换负担轻；分组模板、纯净度检测、订阅管理需要全链路可控，套壳两套系统不如一套自研 |
 | 2 | 双格式输出：mihomo YAML（主）+ SR conf（次），规则集由容器托管分发 | 端行为一致；anytls 协议需 SR 6.3+，原生 conf 兜底；客户端从 NAS 拉规则不受上游墙影响。（2026-09-29 演进：SR 主入口改为 Clash 兼容 yaml `shadowrocket.yaml`——原生 conf 无法表达 VLESS REALITY，见 04 文档） |
 | 3 | 部署 NAS `/share/Container/sub-hub`，端口 **8399** | 7×24 常开、全屋配置源；沿用既有 compose 惯例；3000/8096/8123/8124/6363 已占用 |
-| 4 | **Claude 专用组 = 手动锁定（select）为主 + fallback 备援组，绝不 url-test 轮换** | Claude 封号主因是 IP 频繁跳变；fallback 只在当前节点死亡时切换，平时 IP 稳定 |
+| 4 | **Claude 专用组 = 手动锁定（select），无任何自动测活/故障转移组** | Claude 封号主因是 IP 频繁跳变；fallback 的探测误判同样造成计划外跳变，故 2026-10-20 整体删除备援组 |
 | 5 | 纯净度检测 = 容器内置 mihomo 探测实例 + ip-api 定期自动检测 | 用户选择；检测结果驱动 Claude 组默认排序与「家宽被换成机房」告警 |
 | 6 | 假节点正则过滤 + 地区/家宽/倍率属性识别 | 命名规范已勘察（国旗/「家庭」/「专线」/x2x3），假节点曾实际造成故障 |
-| 7 | 测速参数：interval 120s（关键组 60~90s）、tolerance 40ms、max-failed-times 3、探活 URL 用 cloudflare generate_204 | 机场默认 86400s 是滞后根源；cloudflare 204 对各类节点友好度好于 google 204 |
+| 7 | 测速参数：interval 120s、tolerance 40ms、max-failed-times 3、探活 URL 用 cloudflare generate_204 | 机场默认 86400s 是滞后根源；cloudflare 204 对各类节点友好度好于 google 204 |
 | 8 | 订阅凭据 Fernet 加密落盘（密钥 `data/secret.key`，0600），分发链接带随机 token | 订阅 URL 即机场凭证；NAS 上多服务共享存储，防明文泄露 |
 | 9 | 外网接入：**离线自包含配置为保底 + 可选公网静态镜像推送（`mirror` 模块，默认关闭）**，不使用任何组网 VPN | 用户无公网 IP/域名/VPS 且拒绝 Tailscale；NAS「推」产物到免费托管（推荐 CF Workers+KV，带 token 鉴权）即可让外网订阅自动更新；推送含节点凭证属敏感动作，须用户显式开启；镜像不通时离线包永远可用 |
 | 10 | 规则上游：blackmatrix7/ios_rule_script 为主（Clash/SR 双格式齐全）+ 自维护 `claude-extra` 补丁 + Loyalsoldier/clash-rules 兜底 | 单一上游有断更/漏域风险；Claude Code 端点需显式钉死（见 02 文档） |

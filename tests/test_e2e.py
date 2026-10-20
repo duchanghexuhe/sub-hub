@@ -8,9 +8,9 @@ publish 发布到临时数据目录（pytest 临时目录，绝不触碰仓库�
 - 四份产物生成（clash.yaml / shadowrocket.conf / clash-offline.yaml /
   shadowrocket-offline.conf + meta.json）；
 - mihomo 主版本可被 pyyaml 解析；
-- 组名齐全（🛑 Claude 专用、🧷 Claude 备援、⛳ 美国优质、♻️ 常规自动、
+- 组名齐全（🛑 Claude 专用、♻️ 常规自动、
   🐟 漏网之鱼等全部固定组 + 地区组）；
-- 测速参数正确（interval 120 / 备援 90、tolerance 40、max-failed-times 3、
+- 测速参数正确（interval 120、tolerance 40、max-failed-times 3、
   timeout 3000、探活 http://cp.cloudflare.com/generate_204）；
 - rule-providers 全指向 NAS /rules/；
 - 离线版无外链（全部 inline、无 NAS 地址与上游仓库地址）；
@@ -43,10 +43,8 @@ from app.store import Store
 from app.templater import (
     G_AUTO,
     G_CLAUDE,
-    G_CLAUDE_BACKUP,
     G_FINAL,
     G_MAIN,
-    G_US,
     LAN_GUARD_RULES,
     PROBE_URL,
     _process_pin_rules,
@@ -68,9 +66,9 @@ SAME_NAME_B = f"{SAME_NAME} [{SUB_B}]"
 # 假节点判别词（三份 fixture 假节点名特征，任何产物中都不允许出现）
 FAKE_MARKERS = ("剩余流量", "套餐到期", "官网")
 
-# 全部期望组名：20 个固定组 + 9 个地区组（fixture 覆盖 8 个地区 + 1 个无地区特征节点）
+# 全部期望组名：18 个固定组 + 9 个地区组（fixture 覆盖 8 个地区 + 1 个无地区特征节点）
 EXPECTED_GROUPS = {
-    G_MAIN, "♻️ 常规自动", G_US, G_CLAUDE, G_CLAUDE_BACKUP,
+    G_MAIN, "♻️ 常规自动", G_CLAUDE,
     "🎁 OpenAI", "🤖 Gemini", "🐙 Copilot", "🧠 通用 AI", "📲 Telegram",
     "🎬 Netflix", "🏰 Disney+", "📺 YouTube", "🎵 Spotify",
     "📢 谷歌服务", "🐱 GitHub", "Ⓜ️ 微软服务", "🍎 苹果服务", "🎮 游戏平台", G_FINAL,
@@ -246,11 +244,7 @@ class TestFullChainPublish:
             assert group["tolerance"] == 40, group["name"]
             assert group["max-failed-times"] == 3, group["name"]
             assert group["timeout"] == 3000, group["name"]
-            if group["name"] == G_CLAUDE_BACKUP:
-                assert group["interval"] == 90, "Claude 备援须 90s"
-                assert group["lazy"] is False, "Claude 备援须 lazy=false"
-            else:
-                assert group["interval"] == 120, group["name"]
+            assert group["interval"] == 120, group["name"]
 
     def test_rule_providers_point_to_nas(self, e2e_config: AppConfig,
                                          published: pipeline.PipelineResult):
@@ -311,8 +305,7 @@ class TestFullChainPublish:
             if " = url-test" in line or " = fallback" in line:
                 assert f"url={PROBE_URL}" in line, line
                 assert "tolerance=40" in line, line
-                expected = "interval=90" if line.startswith(G_CLAUDE_BACKUP) else "interval=120"
-                assert expected in line, line
+                assert "interval=120" in line, line
 
     def test_sr_yaml_enables_ipv6(self, e2e_config: AppConfig,
                                   published: pipeline.PipelineResult):
