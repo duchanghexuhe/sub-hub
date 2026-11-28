@@ -270,6 +270,7 @@ rules:
       # Antigravity & Gemini Code Assist / Gemini CLI 专属域
       - antigravity.google
       - antigravity-unleash.goog
+      - jetski-webchannel.googleapis.com
       - aicode.googleapis.com
       - businessaicode.googleapis.com
       - cloudcode.googleapis.com
@@ -279,6 +280,8 @@ rules:
       - staging-cloudcode-pa.googleapis.com
       - cloudaicompanion.googleapis.com
       - sandbox.googleapis.com
+      - aiplatform.googleapis.com
+      - rep.googleapis.com
       # Gemini / AI Studio 现用主域与核心地区校验/RPC 端点
       - aistudio.google.com
       - gemini.google
@@ -294,6 +297,8 @@ rules:
       # Google AI 生态延伸（NotebookLM / Labs / Jules / Firebase Studio / DevTools AI）
       - notebooklm.google.com
       - notebooklm.google
+      - notebook.google.com
+      - notebook.google
       - labs.google
       - labs.google.com
       - jules.google.com
