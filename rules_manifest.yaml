@@ -258,20 +258,56 @@ rules:
     policy: "🎁 OpenAI"
     behavior: classical
 
-  # ---- 8.2 Gemini（自维护补丁：AI Studio 现用主域，置于 Gemini 之前）----
+  # ---- 8.2 谷歌 AI（自维护补丁：Gemini / AI Studio / Antigravity 专属域，置于 Gemini 之前）----
   - name: gemini-extra
-    category: AI 单列（自维护补丁）
+    category: 谷歌 AI（自维护补丁）
     source: builtin
     clash_file: gemini-extra.yaml
     sr_file: gemini-extra.list
-    policy: "🤖 Gemini"
+    policy: "✨ 谷歌 AI"
     behavior: classical   # payload 为 DOMAIN-SUFFIX,x 行，behavior 须为 classical
     domains:
+      # Antigravity & Gemini Code Assist / Gemini CLI 专属域
+      - antigravity.google
+      - antigravity-unleash.goog
+      - aicode.googleapis.com
+      - businessaicode.googleapis.com
+      - cloudcode.googleapis.com
+      - cloudcode-pa.googleapis.com
+      - daily-cloudcode-pa.googleapis.com
+      - autopush-cloudcode-pa.googleapis.com
+      - staging-cloudcode-pa.googleapis.com
+      - cloudaicompanion.googleapis.com
+      - sandbox.googleapis.com
+      # Gemini / AI Studio 现用主域与核心地区校验/RPC 端点
       - aistudio.google.com
-    note: 校准（2026-10-09 实测）：上游 Gemini 集（2025-06-06 版）只收旧名 makersuite.google.com
-      与 ai.google.dev，无 AI Studio 现用主域 aistudio.google.com——该域命中 Google 集落
-      📢 谷歌服务（首位默认 ♻️ 常规自动＝任意最快节点，出口地区不受控），而 🤖 Gemini 组
-      是美国 url-test（满足出口地区要求）。置于 Gemini 之前（且远早于 Google 集）显式归组
+      - gemini.google
+      - ai.google.dev
+      - generativelanguage.googleapis.com
+      - alkalicore-pa.clients6.google.com
+      - alkalimakersuite-pa.clients6.google.com
+      - webchannel-alkalimakersuite-pa.clients6.google.com
+      - robinfrontend-pa.googleapis.com
+      - robinfrontend-pa.clients6.google.com
+      - geller-pa.googleapis.com
+      - aisandbox-pa.googleapis.com
+      # Google AI 生态延伸（NotebookLM / Labs / Jules / Firebase Studio / DevTools AI）
+      - notebooklm.google.com
+      - notebooklm.google
+      - labs.google
+      - labs.google.com
+      - jules.google.com
+      - jules.google
+      - opal.google
+      - stitch.withgoogle.com
+      - idx.google.com
+      - firebase.studio
+      - mariner.google.com
+      - aida.googleapis.com
+    note: 上游 Gemini 集（2025-06-06 版）仅 13 条，缺失 AI Studio、Antigravity（antigravity.google /
+      cloudcode-pa / sandbox.googleapis.com）及 Gemini 地区校验 RPC（robinfrontend-pa / geller-pa /
+      alkalicore-pa / aisandbox-pa）等核心域——漏网流量落 Google 集走 📢 谷歌服务（默认 ♻️ 常规自动，
+      易落香港节点）触发地区不可用。置于 Gemini 之前（远早于 Google 集）统一归入 ✨ 谷歌 AI
 
   - name: Gemini
     category: AI 单列
@@ -279,7 +315,7 @@ rules:
     upstream_file: Gemini
     clash_file: Gemini.yaml
     sr_file: Gemini.list
-    policy: "🤖 Gemini"
+    policy: "✨ 谷歌 AI"
     behavior: classical
 
   - name: Copilot

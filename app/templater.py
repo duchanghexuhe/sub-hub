@@ -50,7 +50,7 @@ G_MAIN = "🚀 节点选择"
 G_AUTO = "♻️ 常规自动"
 G_CLAUDE = "🛑 Claude 专用"
 G_OPENAI = "🎁 OpenAI"
-G_GEMINI = "🤖 Gemini"
+G_GOOGLE_AI = "✨ 谷歌 AI"
 G_COPILOT = "🐙 Copilot"
 G_AI = "🧠 通用 AI"
 G_TG = "📲 Telegram"
@@ -73,7 +73,7 @@ CLAUDE_MIN_RANK = 3
 
 FIXED_GROUP_ORDER: tuple[str, ...] = (
     G_MAIN, G_AUTO, G_CLAUDE,
-    G_OPENAI, G_GEMINI, G_COPILOT, G_AI, G_TG,
+    G_OPENAI, G_GOOGLE_AI, G_COPILOT, G_AI, G_TG,
     G_NETFLIX, G_DISNEY, G_YOUTUBE, G_SPOTIFY,
     G_GOOGLE, G_MICROSOFT, G_APPLE, G_GITHUB, G_GAME, G_FINAL,
 )
@@ -408,8 +408,11 @@ def build_groups(nodes: list[Node], *, config: AppConfig,
     - 无节点的地区组不生成（🌍 其他 同理，仅当存在未识别地区节点时生成）；
     - region_presence_nodes：地区组「存在性」的判定节点集。SR 跳过 anytls 时传入
       全量节点，保证两格式组集合一致（某地区在 SR 可见集为空时成员回退 [♻️ 常规自动]）；
-    - 美国系组（🎁 / 🤖 / 🐙）恒生成，无美国可见节点时成员回退
+    - 美国系 url-test 组（🎁 / 🐙）恒生成，无美国可见节点时成员回退
       [♻️ 常规自动]，避免空 url-test 组导致 mihomo 拒载；
+    - ✨ 谷歌 AI（select）覆盖 Gemini / Antigravity 等谷歌 AI 服务：默认首位
+      🇺🇸 美国（无美国节点时回退 ♻️ 常规自动），成员含 🛑 Claude 专用、其余地区组
+      及全部裸节点，出口异常时可手动切干净节点或日/新/台地区；
     - 🐱 GitHub 恒生成；有 gh_speed 测速数据时追加 🏆 GitHub 优选（fallback，实测
       最快 top-N 存活节点）并按速度重排 🐱 成员（首位=优选组即默认出口），无数据时
       成员为 [♻️ 常规自动, 🚀 节点选择, 各地区组, 全量裸节点]；
@@ -460,9 +463,17 @@ def build_groups(nodes: list[Node], *, config: AppConfig,
     # 4. 🛑 Claude 专用（select 手动锁定；备援 fallback 已删除——它会在主节点
     #    测活抖动时自行换节点，等于给 Claude 引入计划外的 IP 跳变，是封号风险源）
     groups.append({"name": G_CLAUDE, "type": "select", "proxies": list(claude_members)})
-    # 5. 🎁 OpenAI / 🤖 Gemini / 🐙 Copilot（url-test 美国节点）
+    # 5. 🎁 OpenAI / 🐙 Copilot（url-test 美国节点）与 ✨ 谷歌 AI（select 手动可选）
+    #    Gemini / Antigravity 对出口地区和 IP 声誉敏感：url-test 在某条美国节点被判
+    #    地区不可用时无法手动避开，改为 select（默认首位 🇺🇸 美国，异常时可手切
+    #    🛑 Claude 专用 / 🇯🇵 日本 / 🇸🇬 新加坡 / 单个裸节点；无美国节点时首位回退 ♻️ 常规自动）
     groups.append(_url_test_group(G_OPENAI, us_names, filter_regex=US_FILTER))
-    groups.append(_url_test_group(G_GEMINI, us_names, filter_regex=US_FILTER))
+    us_group = region_group_name("US")
+    if us_group in region_names:
+        google_ai_members = [us_group, G_CLAUDE, *(r for r in region_names if r != us_group), *all_names]
+    else:
+        google_ai_members = [G_AUTO, G_CLAUDE, *region_names, *all_names]
+    groups.append({"name": G_GOOGLE_AI, "type": "select", "proxies": google_ai_members})
     groups.append(_url_test_group(G_COPILOT, us_names, filter_regex=US_FILTER))
     # 6. 🧠 通用 AI（兜底入口）：美国出口由 🎁 与 🇺🇸 地区组覆盖，
     #    不再单设 ⛳ 美国优质（它与 🇺🇸 美国 成员完全相同的重复组，无规则指向）

@@ -30,10 +30,10 @@ from app.templater import (
     G_DISNEY,
     G_FINAL,
     G_GAME,
-    G_GEMINI,
     G_GITHUB,
     G_GITHUB_FAST,
     G_GOOGLE,
+    G_GOOGLE_AI,
     G_MAIN,
     G_MICROSOFT,
     G_NETFLIX,
@@ -215,6 +215,9 @@ def test_load_rules_manifest_order_and_policy():
     order = {e.name: i for i, e in enumerate(entries)}
     assert by_name["Claude"].policy == "🛑 Claude 专用"
     assert by_name["OpenAI"].policy == "🎁 OpenAI"
+    assert by_name["gemini-extra"].policy == G_GOOGLE_AI
+    assert by_name["Gemini"].policy == G_GOOGLE_AI
+    assert order["gemini-extra"] < order["Gemini"] < order["Google"]
     assert by_name["Grok"].policy == "🧠 通用 AI"
     assert by_name["TikTok"].policy == "🚀 节点选择"
     assert by_name["GitHub"].policy == G_GITHUB
@@ -261,7 +264,8 @@ def test_build_groups_names_complete(nodes: list[Node], config: AppConfig):
     assert types[G_MAIN] == "select"
     assert types[G_AUTO] == "url-test"
     assert types[G_CLAUDE] == "select"
-    assert types[G_OPENAI] == types[G_GEMINI] == types[G_COPILOT] == "url-test"
+    assert types[G_GOOGLE_AI] == "select"
+    assert types[G_OPENAI] == types[G_COPILOT] == "url-test"
     assert types[G_TG] == "url-test"
     assert types[G_NETFLIX] == types[G_DISNEY] == types[G_YOUTUBE] == types[G_SPOTIFY] == "select"
     assert types[G_GOOGLE] == types[G_MICROSOFT] == types[G_APPLE] == types[G_GITHUB] == "select"
@@ -521,8 +525,11 @@ def test_us_groups_fallback_without_us_nodes(config: AppConfig, sub_a_path: Path
     nodes = [n for n in _load_fixture_nodes(sub_a_path, "a")
              if not n.filtered and n.region != "US"]
     groups = {g["name"]: g for g in build_groups(nodes, config=config)}
-    for name in (G_OPENAI, G_GEMINI, G_COPILOT):
+    for name in (G_OPENAI, G_COPILOT):
         assert groups[name]["proxies"] == [G_AUTO]  # 无美国节点时回退常规自动，组不空置
+    # ✨ 谷歌 AI 无美国节点时首位回退 ♻️ 常规自动，仍保留 🛑 Claude 专用、地区组与裸节点
+    assert groups[G_GOOGLE_AI]["proxies"][:2] == [G_AUTO, G_CLAUDE]
+    assert nodes[0].name in groups[G_GOOGLE_AI]["proxies"]
     # ⛳ 美国优质 与 🇺🇸 美国 成员完全相同且无规则指向，已删除（2026-10-20）
     assert "⛳ 美国优质" not in groups
 
@@ -532,6 +539,10 @@ def test_ai_streaming_vendor_final_members(nodes: list[Node], config: AppConfig)
     region_names = [region_group_name(c) for c in ("HK", "TW", "JP", "SG", "US", "KR", "GB", "DE")]
     region_names.append(OTHER_REGION_GROUP)
     assert groups[G_AI]["proxies"] == [G_CLAUDE, G_OPENAI, *region_names]
+    us_group = region_group_name("US")
+    assert groups[G_GOOGLE_AI]["proxies"][:2] == [us_group, G_CLAUDE]
+    assert groups[G_GOOGLE_AI]["proxies"].count(us_group) == 1
+    assert nodes[0].name in groups[G_GOOGLE_AI]["proxies"]
     for name in (G_NETFLIX, G_DISNEY, G_YOUTUBE, G_SPOTIFY):
         assert groups[name]["proxies"] == region_names
     assert groups[G_GOOGLE]["proxies"][0] == G_AUTO          # 默认 ♻️ 常规自动

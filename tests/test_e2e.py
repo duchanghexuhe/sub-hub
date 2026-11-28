@@ -69,7 +69,7 @@ FAKE_MARKERS = ("剩余流量", "套餐到期", "官网")
 # 全部期望组名：18 个固定组 + 9 个地区组（fixture 覆盖 8 个地区 + 1 个无地区特征节点）
 EXPECTED_GROUPS = {
     G_MAIN, "♻️ 常规自动", G_CLAUDE,
-    "🎁 OpenAI", "🤖 Gemini", "🐙 Copilot", "🧠 通用 AI", "📲 Telegram",
+    "🎁 OpenAI", "✨ 谷歌 AI", "🐙 Copilot", "🧠 通用 AI", "📲 Telegram",
     "🎬 Netflix", "🏰 Disney+", "📺 YouTube", "🎵 Spotify",
     "📢 谷歌服务", "🐱 GitHub", "Ⓜ️ 微软服务", "🍎 苹果服务", "🎮 游戏平台", G_FINAL,
     "🇭🇰 香港", "🇹🇼 台湾", "🇯🇵 日本", "🇸🇬 新加坡", "🇺🇸 美国",
