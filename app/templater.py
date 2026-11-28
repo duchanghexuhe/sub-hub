@@ -160,7 +160,8 @@ class RuleEntry:
     behavior: str        # domain / ipcidr / classical
     clash_file: str      # mihomo 缓存文件名（<name>.yaml）
     sr_file: str         # SR 缓存文件名（<name>.list）
-    processes: tuple[str, ...] = ()   # 进程钉组：仅 Clash 系产物（SR 无进程概念）
+    processes: tuple[str, ...] = ()         # 后置进程钉组（RULE-SET 之后、MATCH 之前；仅 Clash 系产物）
+    front_processes: tuple[str, ...] = ()   # 前置进程钉组（LAN 护栏之后、RULE-SET 之前；仅 Clash 系产物）
 
 
 def load_rules_manifest(path: Path | None = None) -> list[RuleEntry]:
@@ -180,6 +181,9 @@ def load_rules_manifest(path: Path | None = None) -> list[RuleEntry]:
                     sr_file=str(item["sr_file"]),
                     processes=tuple(
                         str(p).strip() for p in (item.get("processes") or []) if str(p).strip()
+                    ),
+                    front_processes=tuple(
+                        str(p).strip() for p in (item.get("front_processes") or []) if str(p).strip()
                     ),
                 )
             )
@@ -563,8 +567,19 @@ interval 才重试——全部规则集空转一整天（2026-09-28 claude.com �
 no-resolve 使域名连接跳过匹配，仅裸 IP 命中。SR [Rule] 段同样前置。"""
 
 
+def _front_process_pin_rules(rules: list[RuleEntry]) -> list[str]:
+    """清单 front_processes 字段 → 前置 PROCESS-NAME 规则行（仅 Clash 系产物，SR 端跳过）。
+
+    挂在 LAN_GUARD_RULES 之后、全部 RULE-SET 之前：用于把特定后台进程（如 Antigravity
+    的 language_server）的全部非局域网流量直接锁进目标组，避免其访问的隐藏 Google
+    子域被后位 Google 规则集抢走落入普通出口；局域网/回环 IPC 仍由 LAN_GUARD_RULES
+    优先放行直连。
+    """
+    return [f"PROCESS-NAME,{p},{e.policy}" for e in rules for p in e.front_processes]
+
+
 def _process_pin_rules(rules: list[RuleEntry]) -> list[str]:
-    """清单 processes 字段 → PROCESS-NAME 规则行（仅 Clash 系产物，SR 端跳过）。
+    """清单 processes 字段 → 后置 PROCESS-NAME 规则行（仅 Clash 系产物，SR 端跳过）。
 
     进程规则无域名/IP 可匹配，用于把游戏进程的全部流量（联机 API + P2P 裸 IP
     UDP）一锅端归组；iOS 端无进程概念且不认此类型（同 Download 集先例：进程行
@@ -575,8 +590,12 @@ def _process_pin_rules(rules: list[RuleEntry]) -> list[str]:
 
 
 def _clash_rule_lines(rules: list[RuleEntry]) -> list[str]:
-    """mihomo rules 列表：RULE-SET,<名>,<组> 按清单顺序 + 进程钉组 + MATCH 落漏网之鱼。"""
-    lines = [*LAN_GUARD_RULES, *(f"RULE-SET,{e.name},{e.policy}" for e in rules)]
+    """mihomo rules 列表：LAN 护栏 → 前置进程钉组 → RULE-SET 按清单顺序 → 后置进程钉组 → MATCH。"""
+    lines = [
+        *LAN_GUARD_RULES,
+        *_front_process_pin_rules(rules),
+        *(f"RULE-SET,{e.name},{e.policy}" for e in rules),
+    ]
     lines.extend(_process_pin_rules(rules))
     lines.append(f"MATCH,{G_FINAL}")
     return lines

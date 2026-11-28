@@ -14,8 +14,12 @@
 #   sr_file     SR 格式缓存文件名（.list）
 #   policy      规则链中该规则集的出口组（组名以 docs/02 §2 为准）或 DIRECT
 #   behavior    mihomo rule-providers 行为：domain / ipcidr / classical
-#   processes   可选：进程钉组（PROCESS-NAME），仅进 Clash 系产物规则链尾
-#               （MATCH 前）；SR 端无进程概念，自动跳过
+#   processes   可选：后置进程钉组（PROCESS-NAME），仅进 Clash 系产物规则链尾
+#               （RULE-SET 之后、MATCH 之前）；SR 端无进程概念，自动跳过
+#   front_processes
+#               可选：前置进程钉组（PROCESS-NAME），仅进 Clash 系产物规则链首
+#               （LAN 护栏之后、RULE-SET 之前），用于防止特定后台进程的隐藏子域被
+#               Google 等通用规则集抢先；SR 端自动跳过
 #   note        转换/兜底说明
 # 列表顺序即规则链顺序（docs/02 §3「规则链顺序」），templater 不得重排。
 
@@ -309,6 +313,11 @@ rules:
       - firebase.studio
       - mariner.google.com
       - aida.googleapis.com
+    front_processes:
+      - language_server.exe
+      - language_server_windows_x64.exe
+      - language_server_macos_arm
+      - language_server_macos_x64
     note: 上游 Gemini 集（2025-06-06 版）仅 13 条，缺失 AI Studio、Antigravity（antigravity.google /
       cloudcode-pa / sandbox.googleapis.com）及 Gemini 地区校验 RPC（robinfrontend-pa / geller-pa /
       alkalicore-pa / aisandbox-pa）等核心域——漏网流量落 Google 集走 📢 谷歌服务（默认 ♻️ 常规自动，

@@ -216,6 +216,7 @@ def test_load_rules_manifest_order_and_policy():
     assert by_name["Claude"].policy == "🛑 Claude 专用"
     assert by_name["OpenAI"].policy == "🎁 OpenAI"
     assert by_name["gemini-extra"].policy == G_GOOGLE_AI
+    assert "language_server.exe" in by_name["gemini-extra"].front_processes
     assert by_name["Gemini"].policy == G_GOOGLE_AI
     assert order["gemini-extra"] < order["Gemini"] < order["Google"]
     assert by_name["Grok"].policy == "🧠 通用 AI"
