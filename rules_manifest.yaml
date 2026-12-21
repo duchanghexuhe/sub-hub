@@ -200,6 +200,9 @@ rules:
       # 直连会撞 IPv4 死路（v4 回环/入站皆无服务）；SR 设置里没有 IPv6 开关，
       # 已由 sr.yaml 产物统一下发 dns.ipv6/prefer-ipv6 解决（2026-10-20））
       - shihaonas.v6.army
+      # opencode（2026-12-21 实测：cn-hangzhou ECS 直连 opencode.ai 与
+      # models.opencode.ai 均 200，API/模型目录同域；显式钉直连防 Global 落代理）
+      - opencode.ai
     note: 校准（2026-10-09 实测）：scripts/audit_dead_rules.py 全链模拟发现 157 条 ChinaMax
       条目被前位 Global/Google 抢先走代理（cn.download.nvidia.com 即此类死条目）。本集只收
       NAS 直连实测可达者；不可达不收（留在代理侧可用）：international.download.nvidia.com /
